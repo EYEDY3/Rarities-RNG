@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rarities RNG</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #080808; color: white; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        .roller-box { text-align: center; background: #121212; padding: 20px; border-radius: 20px; width: 400px; border: 2px solid #222; margin-bottom: 20px; position: relative; }
+        #emoji { font-size: 60px; margin: 10px; height: 70px; }
+        #name { font-size: 24px; font-weight: bold; margin-bottom: 5px; min-height: 32px; }
+        #luck-stat { font-size: 14px; color: #00ffff; margin-bottom: 5px; font-weight: bold; }
+        
+        /* Stats Styling */
+        .stats-row { display: flex; justify-content: space-around; width: 100%; margin-bottom: 10px; font-size: 12px; color: #aaa; }
+        .stat-val { color: #fff; font-weight: bold; }
+
+        .pity-container { font-size: 11px; color: #888; margin-bottom: 10px; }
+        .pity-bar-bg { width: 100%; height: 4px; background: #222; border-radius: 2px; margin-top: 4px; overflow: hidden; }
+        #pity-fill { width: 0%; height: 100%; background: #f1c40f; transition: 0.3s; }
+        #boost-msg { color: #f1c40f; font-weight: bold; height: 18px; font-size: 14px; }
+
+        .cooldown-container { width: 100%; height: 6px; background: #111; margin-bottom: 10px; border-radius: 3px; overflow: hidden; }
+        #cooldown-bar { width: 0%; height: 100%; background: #3498db; }
+
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        button { padding: 12px; cursor: pointer; border-radius: 8px; border: none; font-weight: bold; transition: 0.2s; }
+        .roll-btn { background: #3498db; color: white; }
+        .roll-btn:disabled { background: #222; color: #555; cursor: not-allowed; }
+        .auto-btn { background: #333; color: white; }
+        .auto-btn.active { background: #e74c3c; box-shadow: 0 0 10px #e74c3c; }
+        .autocraft-btn { background: #444; color: white; grid-column: span 2; font-size: 11px; }
+        .autocraft-btn.active { background: #f39c12; color: black; }
+        
+        .crafting-box { background: #1a1a1a; padding: 15px; border-radius: 15px; width: 400px; margin-bottom: 20px; border: 1px solid #333; text-align: center; }
+        .craft-btn { width: 100%; background: #f39c12; color: black; margin-top: 10px; }
+        .craft-btn:disabled { background: #222; color: #555; cursor: not-allowed; }
+
+        .action-box { background: #121212; padding: 15px; border-radius: 15px; width: 400px; margin-bottom: 20px; border: 1px solid #333; text-align: center; }
+        select { background: #222; color: white; padding: 8px; border-radius: 5px; border: 1px solid #444; width: 95%; margin-bottom: 10px; }
+        .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+        .sacrifice-btn { background: #e74c3c; color: white; font-size: 10px; }
+        .bulk-btn { background: #9b59b6; color: white; font-size: 10px; grid-column: span 2; margin-top: 5px; }
+        .dev-add-btn { background: #2ecc71; color: white; font-size: 10px; }
+
+        .inventory { background: #121212; padding: 20px; border-radius: 20px; width: 400px; border: 1px solid #222; }
+        .inv-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid #222; padding-bottom: 5px; }
+        .inv-item { display: flex; justify-content: space-between; align-items: center; background: #1a1a1a; padding: 10px 15px; border-radius: 10px; border-left: 6px solid #444; margin-bottom: 8px; }
+        .item-info { display: flex; flex-direction: column; }
+        .chance-label { font-size: 10px; color: #888; font-family: monospace; margin-top: 2px; }
+        .count-badge { background: #2a2a2a; padding: 4px 10px; border-radius: 5px; font-family: monospace; }
+        
+        .tier-common { border-left-color: #95a5a6 !important; color: #95a5a6; }
+        .tier-uncommon { border-left-color: #2ecc71 !important; color: #2ecc71; }
+        .tier-rare { border-left-color: #3498db !important; color: #3498db; }
+        .tier-epic { border-left-color: #9b59b6 !important; color: #9b59b6; }
+        .tier-legendary { border-left-color: #f1c40f !important; color: #f1c40f; }
+        .tier-mythic { border-left-color: #ff4757 !important; color: #ff4757; }
+        .exotic-text { background: linear-gradient(90deg, red, orange, yellow, green, blue, indigo, violet); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 800; }
+        .reset-btn { margin-top: 20px; background: none; color: #333; font-size: 10px; border: 1px solid #222; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="roller-box">
+        <div id="boost-msg"></div>
+        
+        <div class="stats-row">
+            <div>TOTAL ROLLS: <span id="total-rolls" class="stat-val">0</span></div>
+            <div id="luck-stat">BASE LUCK: 1x</div>
+        </div>
+
+        <div class="pity-container">
+            LUCK BOOST IN: <span id="pity-count">10</span> ROLLS
+            <div class="pity-bar-bg"><div id="pity-fill"></div></div>
+        </div>
+
+        <div class="cooldown-container">
+            <div id="cooldown-bar"></div>
+        </div>
+
+        <div id="emoji">🎲</div>
+        <div id="name">Ready?</div>
+        
+        <div class="controls">
+            <button id="roll-btn" class="roll-btn" onclick="roll()">ROLL</button>
+            <button id="auto-btn" class="auto-btn" onclick="toggleAuto()">AUTO: OFF</button>
+            <button id="autocraft-btn" class="autocraft-btn" onclick="toggleAutoCraft()">AUTO-CRAFT: OFF</button>
+        </div>
+    </div>
+
+    <div class="crafting-box">
+        <strong id="next-glove-name" style="color: #00ffff;">NEXT: Master Gloves</strong>
+        <div id="craft-reqs" style="font-size: 11px; color: #aaa; margin: 5px 0;">Pool: ...</div>
+        <button id="craft-btn" class="craft-btn" onclick="manualCraftClick()" disabled>CRAFT UPGRADE</button>
+    </div>
+
+    <div class="action-box">
+        <div style="font-size: 11px; color: #888; margin-bottom: 8px;">STORAGE MANAGEMENT</div>
+        <select id="item-select">
+            <option value="common">Common</option>
+            <option value="uncommon">Uncommon</option>
+            <option value="rare">Rare</option>
+            <option value="epic">Epic</option>
+            <option value="legendary">Legendary</option>
+            <option value="mythic">Mythic</option>
+            <option value="exotic">Exotic</option>
+        </select>
+        <div class="btn-row">
+            <button class="sacrifice-btn" onclick="transferStorageToSacrifice()">SACRIFICE ONE</button>
+            <button class="dev-add-btn" onclick="devAdd()">DEV ADD (+1)</button>
+            <button class="bulk-btn" onclick="bulkSacrifice()">SACRIFICE ALL VALID FROM STORAGE</button>
+        </div>
+    </div>
+
+    <div class="inventory">
+        <div class="inv-header">
+            <span style="font-size: 14px; color: #666; font-weight: bold;">STORAGE</span>
+            <span style="font-size: 10px; color: #444;">V.1.6</span>
+        </div>
+        <div id="inventory-list"></div>
+    </div>
+
+    <button class="reset-btn" onclick="resetData()">WIPE SAVE DATA</button>
+
+<script>
+    const items = [
+        { id: 'exotic',    name: 'Exotic',    emoji: '💍', chance: 1000 },
+        { id: 'mythic',    name: 'Mythic',    emoji: '🛡️', chance: 100 },
+        { id: 'legendary', name: 'Legendary', emoji: '❤️', chance: 50 },
+        { id: 'epic',      name: 'Epic',      emoji: '⚔️', chance: 25 },
+        { id: 'rare',      name: 'Rare',      emoji: '📜', chance: 10 },
+        { id: 'uncommon',  name: 'Uncommon',  emoji: '🧪', chance: 4 },
+        { id: 'common',    name: 'Common',    emoji: '🪙', chance: 2 }
+    ];
+
+    const gloveTiers = [
+        { level: 0, name: "No Glove", luck: 1, req: null },
+        { level: 1, name: "Master Gloves (2x)", luck: 2, req: { common: 10, uncommon: 5, rare: 2 } },
+        { level: 2, name: "Epic Wraps (2.5x)", luck: 2.5, req: { epic: 5 } },
+        { level: 3, name: "Legendary Mitts (3x)", luck: 3, req: { legendary: 3 } },
+        { level: 4, name: "Mythic Gauntlets (5x)", luck: 5, req: { mythic: 2 } },
+        { level: 5, name: "Exotic Hand (7.5x)", luck: 7.5, req: { exotic: 1 } },
+        { level: 6, name: "Infinity Claw (10x)", luck: 10, req: { exotic: 2 } }
+    ];
+
+    let data = JSON.parse(localStorage.getItem('rng_v16_counter')) || { 
+        inventory: {}, sacrifices: {}, gloveLevel: 0, autoCraft: false, totalRolls: 0 
+    };
+
+    let autoInterval = null;
+    let isOnCooldown = false;
+    updateUI();
+
+    function roll() {
+        if (isOnCooldown) return;
+
+        isOnCooldown = true;
+        const rollBtn = document.getElementById('roll-btn');
+        const cooldownBar = document.getElementById('cooldown-bar');
+        
+        rollBtn.disabled = true;
+        rollBtn.innerText = "WAITING...";
+        
+        cooldownBar.style.transition = "none";
+        cooldownBar.style.width = "100%";
+        setTimeout(() => {
+            cooldownBar.style.transition = "width 2s linear";
+            cooldownBar.style.width = "0%";
+        }, 10);
+
+        // Update Counter
+        data.totalRolls++;
+        
+        let currentLuck = gloveTiers[data.gloveLevel].luck;
+        let isBoosted = false;
+
+        // Pity Logic (Every 10th)
+        if (data.totalRolls % 10 === 0) {
+            currentLuck *= 2;
+            isBoosted = true;
+        }
+
+        const rng = Math.random();
+        let found = null;
+        const sorted = [...items].sort((a, b) => b.chance - a.chance);
+        for (let item of sorted) { 
+            if (rng <= (1 / item.chance) * currentLuck) { found = item; break; } 
+        }
+
+        const nameEl = document.getElementById('name');
+        const boostEl = document.getElementById('boost-msg');
+        if (isBoosted) {
+            boostEl.innerText = "✨ LUCK BOOSTED! ✨";
+            setTimeout(() => { boostEl.innerText = ""; }, 1000);
+        }
+
+        if (found) {
+            data.inventory[found.id] = (data.inventory[found.id] || 0) + 1;
+            document.getElementById('emoji').innerText = found.emoji;
+            nameEl.innerText = found.name;
+            nameEl.className = found.id === 'exotic' ? 'exotic-text' : `tier-${found.id}`;
+        } else {
+            document.getElementById('emoji').innerText = "💨";
+            nameEl.innerText = "Miss";
+            nameEl.className = "";
+            nameEl.style.color = "#444";
+        }
+
+        setTimeout(() => {
+            isOnCooldown = false;
+            rollBtn.disabled = false;
+            rollBtn.innerText = "ROLL";
+            if (autoInterval) roll(); 
+        }, 2000);
+
+        save(); updateUI();
+    }
+
+    function transferStorageToSacrifice() {
+        const id = document.getElementById('item-select').value;
+        const next = gloveTiers[data.gloveLevel + 1];
+        if (!next || !next.req[id]) return;
+        if ((data.inventory[id] || 0) > 0) {
+            data.inventory[id]--; 
+            data.sacrifices[id] = (data.sacrifices[id] || 0) + 1;
+            if(data.autoCraft) checkRequirementsAndCraft();
+            save(); updateUI();
+        }
+    }
+
+    function bulkSacrifice() {
+        const next = gloveTiers[data.gloveLevel + 1];
+        if (!next) return;
+        for (let [id, reqAmount] of Object.entries(next.req)) {
+            const inStorage = data.inventory[id] || 0;
+            if (inStorage > 0) {
+                data.sacrifices[id] = (data.sacrifices[id] || 0) + inStorage;
+                data.inventory[id] = 0;
+            }
+        }
+        if(data.autoCraft) checkRequirementsAndCraft();
+        save(); updateUI();
+    }
+
+    function devAdd() {
+        const id = document.getElementById('item-select').value;
+        data.inventory[id] = (data.inventory[id] || 0) + 1;
+        save(); updateUI();
+    }
+
+    function checkCanCraft() {
+        const next = gloveTiers[data.gloveLevel + 1];
+        if (!next) return false;
+        for (let [id, amount] of Object.entries(next.req)) {
+            if ((data.sacrifices[id] || 0) < amount) return false;
+        }
+        return true;
+    }
+
+    function performCraft() {
+        const next = gloveTiers[data.gloveLevel + 1];
+        for (let [id, amount] of Object.entries(next.req)) { data.sacrifices[id] -= amount; }
+        data.gloveLevel++;
+        save(); updateUI();
+    }
+
+    function manualCraftClick() { if (checkCanCraft()) performCraft(); }
+    function checkRequirementsAndCraft() { if (checkCanCraft()) { performCraft(); checkRequirementsAndCraft(); } }
+
+    function toggleAuto() {
+        const btn = document.getElementById('auto-btn');
+        if (autoInterval) { 
+            autoInterval = false; 
+            btn.innerText = "AUTO: OFF"; 
+            btn.classList.remove('active'); 
+        } 
+        else { 
+            autoInterval = true; 
+            btn.innerText = "AUTO: ON"; 
+            btn.classList.add('active'); 
+            if (!isOnCooldown) roll(); 
+        }
+    }
+
+    function toggleAutoCraft() {
+        data.autoCraft = !data.autoCraft;
+        if(data.autoCraft) checkRequirementsAndCraft();
+        save(); updateUI();
+    }
+
+    function updateUI() {
+        const currentGlove = gloveTiers[data.gloveLevel];
+        document.getElementById('luck-stat').innerText = `BASE LUCK: ${currentGlove.luck}x`;
+        document.getElementById('total-rolls').innerText = data.totalRolls.toLocaleString();
+
+        const rollsUntil = 10 - (data.totalRolls % 10);
+        document.getElementById('pity-count').innerText = rollsUntil === 0 ? "10" : rollsUntil;
+        document.getElementById('pity-fill').style.width = `${(data.totalRolls % 10) * 10}%`;
+
+        const acBtn = document.getElementById('autocraft-btn');
+        acBtn.innerText = data.autoCraft ? "AUTO-CRAFT: ON" : "AUTO-CRAFT: OFF";
+        acBtn.classList.toggle('active', data.autoCraft);
+
+        const list = document.getElementById('inventory-list');
+        list.innerHTML = '';
+        items.forEach(item => {
+            const count = data.inventory[item.id] || 0;
+            if (count > 0) {
+                const percentage = ((1 / item.chance) * 100).toFixed(1);
+                list.innerHTML += `
+                    <div class="inv-item tier-${item.id}">
+                        <div class="item-info">
+                            <strong class="${item.id === 'exotic' ? 'exotic-text' : ''}">${item.emoji} ${item.name}</strong>
+                            <span class="chance-label">Base: ${percentage}% (1/${item.chance})</span>
+                        </div>
+                        <span class="count-badge">x${count}</span>
+                    </div>`;
+            }
+        });
+
+        const next = gloveTiers[data.gloveLevel + 1];
+        if (next) {
+            document.getElementById('next-glove-name').innerText = `NEXT: ${next.name}`;
+            let reqText = "Sacrifice Pool: ";
+            for (let [id, amount] of Object.entries(next.req)) {
+                reqText += `${id}(${data.sacrifices[id] || 0}/${amount}) `;
+            }
+            document.getElementById('craft-reqs').innerText = reqText;
+            document.getElementById('craft-btn').disabled = !checkCanCraft();
+        } else {
+            document.getElementById('next-glove-name').innerText = "MAX GLOVE REACHED";
+            document.getElementById('craft-btn').disabled = true;
+        }
+    }
+
+    function save() { localStorage.setItem('rng_v16_counter', JSON.stringify(data)); }
+    function resetData() { if(confirm("Wipe Everything?")) { localStorage.clear(); location.reload(); } }
+</script>
+</body>
+</html>
